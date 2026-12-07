@@ -1,144 +1,516 @@
-/* Student Grade Management - C Programming Final Project
- * Features: add, list, search, statistics, delete
- * Concepts: variables, if/switch, loops, arrays, strings, functions
- */
-#define _CRT_SECURE_NO_WARNINGS   /* lets Visual Studio accept scanf/strcpy */
+/*
+    Project: CampusGrade
+    Student Grade Management System
+    Language: C
+    Project Type: Individual
+*/
+
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
+#include <errno.h>
 
-#define MAX_STUDENTS 50
-#define NAME_LEN 30
-#define SUBJECTS 3
+#define MAX_STUDENTS 100
+#define NAME_LENGTH 50
+#define FILE_NAME "students.txt"
+#define SUBJECT_COUNT 3
 
-char names[MAX_STUDENTS][NAME_LEN];
-int scores[MAX_STUDENTS][SUBJECTS];   /* Korean, English, Math */
-int count = 0;
+// Student information structure
+typedef struct {
+    int id;
+    char name[NAME_LENGTH];
+    float marks[SUBJECT_COUNT];
+} Student;
 
-const char *subjectNames[SUBJECTS] = { "Korean", "English", "Math" };
+// Function declarations
+void displayMenu(void);
+int readInteger(const char *message, int min, int max);
+float readMark(const char *message);
+void readStudentName(char name[]);
+int findStudent(Student students[], int count, int id);
+float calculateAverage(Student student);
+const char *calculateGrade(float average);
+void addStudent(Student students[], int *count);
+void displayAllStudents(Student students[], int count);
+void searchStudent(Student students[], int count);
+void displayStudentDetails(Student student);
+void showStatistics(Student students[], int count);
+void saveStudents(Student students[], int count);
+void loadStudents(Student students[], int *count);
 
-double getAverage(int index) {
-    int sum = 0;
-    for (int j = 0; j < SUBJECTS; j++) sum += scores[index][j];
-    return (double)sum / SUBJECTS;
+// Main function
+int main(void) {
+
+    Student students[MAX_STUDENTS];
+    int studentCount = 0;
+    int choice;
+
+    // Load saved records when the program starts
+    loadStudents(students, &studentCount);
+
+    printf("\n");
+    printf("============================================\n");
+    printf("              CAMPUSGRADE                   \n");
+    printf("       STUDENT GRADE MANAGEMENT              \n");
+    printf("============================================\n");
+
+    printf("Welcome to CampusGrade!\n");
+    printf("Loaded students: %d\n", studentCount);
+
+    // Main menu loop
+    do {
+        displayMenu();
+
+        choice = readInteger("Enter your choice: ", 1, 6);
+
+        switch (choice) {
+
+            case 1:
+                addStudent(students, &studentCount);
+                break;
+
+            case 2:
+                displayAllStudents(students, studentCount);
+                break;
+
+            case 3:
+                searchStudent(students, studentCount);
+                break;
+
+            case 4:
+                searchStudent(students, studentCount);
+                break;
+
+            case 5:
+                showStatistics(students, studentCount);
+                break;
+
+            case 6:
+                saveStudents(students, studentCount);
+                printf("\nThank you for using CampusGrade!\n");
+                printf("Program closed successfully.\n");
+                break;
+
+            default:
+                printf("Invalid choice. Please try again.\n");
+        }
+
+    } while (choice != 6);
+
+    return 0;
 }
 
-int readScore(const char *subject) {
-    int value;
+// Display program menu
+void displayMenu(void) {
+
+    printf("\n");
+    printf("--------------------------------------------\n");
+    printf("                 MAIN MENU                  \n");
+    printf("--------------------------------------------\n");
+
+    printf("1. Add New Student\n");
+    printf("2. Display All Students\n");
+    printf("3. Search Student by ID\n");
+    printf("4. Calculate Student Grade\n");
+    printf("5. Class Statistics\n");
+    printf("6. Save and Exit\n");
+
+    printf("--------------------------------------------\n");
+}
+
+// Read an integer safely
+int readInteger(const char *message, int min, int max) {
+
+    char line[128];
+    char *end;
+    long value;
+
     while (1) {
-        printf("  %s score (0-100): ", subject);
-        if (scanf("%d", &value) != 1) {          /* not a number */
-            while (getchar() != '\n');           /* clear bad input */
-            printf("  Please enter a number.\n");
-            continue;
+
+        printf("%s", message);
+
+        if (fgets(line, sizeof(line), stdin) == NULL) {
+            printf("\nInput error. Exiting.\n");
+            exit(EXIT_FAILURE);
         }
-        if (value < 0 || value > 100) {
-            printf("  Score must be between 0 and 100.\n");
-            continue;
+
+        errno = 0;
+        value = strtol(line, &end, 10);
+
+        while (isspace((unsigned char)*end)) {
+            end++;
         }
-        return value;
+
+        if (end == line || *end != '\0' ||
+            errno == ERANGE || value < min || value > max) {
+
+            printf("Invalid input! Enter a number between %d and %d.\n",
+                   min, max);
+        }
+        else {
+            return (int)value;
+        }
     }
 }
 
-int findStudent(const char *name) {
-    for (int i = 0; i < count; i++)
-        if (strcmp(names[i], name) == 0) return i;
+// Read marks safely
+float readMark(const char *message) {
+
+    char line[128];
+    char *end;
+    float mark;
+
+    while (1) {
+
+        printf("%s", message);
+
+        if (fgets(line, sizeof(line), stdin) == NULL) {
+            printf("\nInput error. Exiting.\n");
+            exit(EXIT_FAILURE);
+        }
+
+        errno = 0;
+        mark = strtof(line, &end);
+
+        while (isspace((unsigned char)*end)) {
+            end++;
+        }
+
+        if (end == line || *end != '\0' ||
+            errno == ERANGE || mark < 0 || mark > 100) {
+
+            printf("Invalid marks! Enter a value from 0 to 100.\n");
+        }
+        else {
+            return mark;
+        }
+    }
+}
+
+// Read student name
+void readStudentName(char name[]) {
+
+    while (1) {
+
+        printf("Enter student name: ");
+
+        if (fgets(name, NAME_LENGTH, stdin) == NULL) {
+            printf("\nInput error. Exiting.\n");
+            exit(EXIT_FAILURE);
+        }
+
+        // Remove newline
+        name[strcspn(name, "\n")] = '\0';
+
+        // Remove spaces from the beginning
+        char *start = name;
+
+        while (isspace((unsigned char)*start)) {
+            start++;
+        }
+
+        if (start != name) {
+            memmove(name, start, strlen(start) + 1);
+        }
+
+        // Remove spaces from the end
+        int length = (int)strlen(name);
+
+        while (length > 0 &&
+               isspace((unsigned char)name[length - 1])) {
+            name[--length] = '\0';
+        }
+
+        if (length == 0 || strchr(name, '|') != NULL) {
+            printf("Please enter a valid name without the | symbol.\n");
+        }
+        else {
+            return;
+        }
+    }
+}
+
+// Find student using ID
+int findStudent(Student students[], int count, int id) {
+
+    for (int i = 0; i < count; i++) {
+
+        if (students[i].id == id) {
+            return i;
+        }
+    }
+
     return -1;
 }
 
-void addStudent(void) {
-    if (count >= MAX_STUDENTS) {
-        printf("The list is full.\n");
-        return;
+// Calculate average marks
+float calculateAverage(Student student) {
+
+    float total = 0;
+
+    for (int i = 0; i < SUBJECT_COUNT; i++) {
+        total += student.marks[i];
     }
-    char name[NAME_LEN];
-    printf("Student name: ");
-    scanf("%29s", name);
-    if (findStudent(name) != -1) {
-        printf("That student already exists.\n");
-        return;
-    }
-    strcpy(names[count], name);
-    for (int j = 0; j < SUBJECTS; j++)
-        scores[count][j] = readScore(subjectNames[j]);
-    count++;
-    printf("Student added.\n");
+
+    return total / SUBJECT_COUNT;
 }
 
-void listStudents(void) {
+// Calculate letter grade
+const char *calculateGrade(float average) {
+
+    if (average >= 90) {
+        return "A+";
+    }
+    else if (average >= 80) {
+        return "A";
+    }
+    else if (average >= 70) {
+        return "B";
+    }
+    else if (average >= 60) {
+        return "C";
+    }
+    else if (average >= 50) {
+        return "D";
+    }
+    else {
+        return "F";
+    }
+}
+
+// Add a new student
+void addStudent(Student students[], int *count) {
+
+    if (*count >= MAX_STUDENTS) {
+        printf("\nStudent storage is full!\n");
+        return;
+    }
+
+    Student newStudent;
+
+    printf("\n========== ADD NEW STUDENT ==========\n");
+
+    newStudent.id = readInteger("Enter student ID: ", 1, 999999999);
+
+    if (findStudent(students, *count, newStudent.id) != -1) {
+        printf("This student ID already exists!\n");
+        return;
+    }
+
+    readStudentName(newStudent.name);
+
+    printf("\nEnter marks for three subjects:\n");
+
+    newStudent.marks[0] = readMark("Subject 1 marks: ");
+    newStudent.marks[1] = readMark("Subject 2 marks: ");
+    newStudent.marks[2] = readMark("Subject 3 marks: ");
+
+    students[*count] = newStudent;
+    (*count)++;
+
+    printf("\nStudent added successfully!\n");
+
+    displayStudentDetails(newStudent);
+
+    // Save automatically after adding
+    saveStudents(students, *count);
+}
+
+// Display all students
+void displayAllStudents(Student students[], int count) {
+
+    printf("\n========== ALL STUDENTS ==========\n");
+
     if (count == 0) {
-        printf("No students registered yet.\n");
+        printf("No student records found.\n");
         return;
     }
-    printf("\n%-15s %7s %8s %6s %8s\n", "Name", "Korean", "English", "Math", "Average");
-    for (int i = 0; i < count; i++)
-        printf("%-15s %7d %8d %6d %8.1f\n", names[i],
-               scores[i][0], scores[i][1], scores[i][2], getAverage(i));
-}
 
-void searchStudent(void) {
-    char name[NAME_LEN];
-    printf("Name to search: ");
-    scanf("%29s", name);
-    int i = findStudent(name);
-    if (i == -1) {
-        printf("Student not found.\n");
-        return;
-    }
-    printf("%s -> Korean %d, English %d, Math %d (Average %.1f)\n",
-           names[i], scores[i][0], scores[i][1], scores[i][2], getAverage(i));
-}
+    printf("%-10s %-20s %-10s %-10s\n",
+           "ID", "NAME", "AVERAGE", "GRADE");
 
-void showStatistics(void) {
-    if (count == 0) {
-        printf("No data yet.\n");
-        return;
-    }
-    int best = 0;
-    double total = 0;
+    printf("----------------------------------------------\n");
+
     for (int i = 0; i < count; i++) {
-        total += getAverage(i);
-        if (getAverage(i) > getAverage(best)) best = i;
+
+        float average = calculateAverage(students[i]);
+
+        printf("%-10d %-20s %-10.2f %-10s\n",
+               students[i].id,
+               students[i].name,
+               average,
+               calculateGrade(average));
     }
-    printf("Class average: %.1f\n", total / count);
-    printf("Top student: %s (%.1f)\n", names[best], getAverage(best));
+
+    printf("----------------------------------------------\n");
+    printf("Total students: %d\n", count);
 }
 
-void deleteStudent(void) {
-    char name[NAME_LEN];
-    printf("Name to delete: ");
-    scanf("%29s", name);
-    int i = findStudent(name);
-    if (i == -1) {
-        printf("Student not found.\n");
+// Display individual student information
+void displayStudentDetails(Student student) {
+
+    float average = calculateAverage(student);
+
+    printf("\n========== STUDENT REPORT ==========\n");
+
+    printf("Student ID : %d\n", student.id);
+    printf("Name       : %s\n", student.name);
+
+    for (int i = 0; i < SUBJECT_COUNT; i++) {
+        printf("Subject %d  : %.2f\n", i + 1, student.marks[i]);
+    }
+
+    printf("Average    : %.2f\n", average);
+    printf("Grade      : %s\n", calculateGrade(average));
+
+    if (average >= 50) {
+        printf("Result     : PASS\n");
+    }
+    else {
+        printf("Result     : FAIL\n");
+    }
+
+    printf("====================================\n");
+}
+
+// Search student by ID
+void searchStudent(Student students[], int count) {
+
+    printf("\n========== SEARCH STUDENT ==========\n");
+
+    if (count == 0) {
+        printf("No student records available.\n");
         return;
     }
-    for (int k = i; k < count - 1; k++) {        /* shift the rest left */
-        strcpy(names[k], names[k + 1]);
-        for (int j = 0; j < SUBJECTS; j++) scores[k][j] = scores[k + 1][j];
+
+    int id = readInteger("Enter student ID to search: ",
+                         1, 999999999);
+
+    int index = findStudent(students, count, id);
+
+    if (index == -1) {
+        printf("Student not found!\n");
     }
-    count--;
-    printf("Student deleted.\n");
+    else {
+        displayStudentDetails(students[index]);
+    }
 }
 
-int main(void) {
-    int choice;
-    do {
-        printf("\n===== Student Grade Management =====\n");
-        printf("1. Add student\n2. List all students\n3. Search student\n");
-        printf("4. Statistics\n5. Delete student\n0. Exit\nChoice: ");
-        if (scanf("%d", &choice) != 1) {
-            while (getchar() != '\n');
-            choice = -1;
+// Show class statistics
+void showStatistics(Student students[], int count) {
+
+    printf("\n========== CLASS STATISTICS ==========\n");
+
+    if (count == 0) {
+        printf("No records available for statistics.\n");
+        return;
+    }
+
+    float totalAverage = 0;
+    int passCount = 0;
+    int failCount = 0;
+    int topIndex = 0;
+
+    for (int i = 0; i < count; i++) {
+
+        float average = calculateAverage(students[i]);
+
+        totalAverage += average;
+
+        if (average >= 50) {
+            passCount++;
         }
-        switch (choice) {
-            case 1: addStudent();    break;
-            case 2: listStudents();  break;
-            case 3: searchStudent(); break;
-            case 4: showStatistics();break;
-            case 5: deleteStudent(); break;
-            case 0: printf("Goodbye!\n"); break;
-            default: printf("Invalid choice. Try again.\n");
+        else {
+            failCount++;
         }
-    } while (choice != 0);
-    return 0;
+
+        if (average > calculateAverage(students[topIndex])) {
+            topIndex = i;
+        }
+    }
+
+    printf("Total students : %d\n", count);
+
+    printf("Class average  : %.2f\n",
+           totalAverage / count);
+
+    printf("Passed         : %d\n", passCount);
+    printf("Failed         : %d\n", failCount);
+
+    printf("\nTop Student:\n");
+    printf("Name           : %s\n", students[topIndex].name);
+    printf("Student ID     : %d\n", students[topIndex].id);
+
+    printf("Average        : %.2f\n",
+           calculateAverage(students[topIndex]));
+
+    printf("Grade          : %s\n",
+           calculateGrade(calculateAverage(students[topIndex])));
+
+    printf("======================================\n");
+}
+
+// Save student records to a text file
+void saveStudents(Student students[], int count) {
+
+    FILE *file = fopen(FILE_NAME, "w");
+
+    if (file == NULL) {
+        printf("Error: Could not save student records.\n");
+        return;
+    }
+
+    for (int i = 0; i < count; i++) {
+
+        fprintf(file, "%d|%s|%.2f|%.2f|%.2f\n",
+                students[i].id,
+                students[i].name,
+                students[i].marks[0],
+                students[i].marks[1],
+                students[i].marks[2]);
+    }
+
+    fclose(file);
+
+    printf("Student records saved successfully.\n");
+}
+
+// Load previously saved records
+void loadStudents(Student students[], int *count) {
+
+    FILE *file = fopen(FILE_NAME, "r");
+
+    if (file == NULL) {
+        // First run: no saved file exists
+        return;
+    }
+
+    char line[256];
+
+    while (*count < MAX_STUDENTS &&
+           fgets(line, sizeof(line), file) != NULL) {
+
+        Student student;
+
+        if (sscanf(line, "%d|%49[^|]|%f|%f|%f",
+                   &student.id,
+                   student.name,
+                   &student.marks[0],
+                   &student.marks[1],
+                   &student.marks[2]) == 5) {
+
+            if (student.id > 0 &&
+                student.marks[0] >= 0 && student.marks[0] <= 100 &&
+                student.marks[1] >= 0 && student.marks[1] <= 100 &&
+                student.marks[2] >= 0 && student.marks[2] <= 100 &&
+                findStudent(students, *count, student.id) == -1) {
+
+                students[*count] = student;
+                (*count)++;
+            }
+        }
+    }
+
+    fclose(file);
 }
