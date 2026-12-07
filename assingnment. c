@@ -1,0 +1,144 @@
+/* Student Grade Management - C Programming Final Project
+ * Features: add, list, search, statistics, delete
+ * Concepts: variables, if/switch, loops, arrays, strings, functions
+ */
+#define _CRT_SECURE_NO_WARNINGS   /* lets Visual Studio accept scanf/strcpy */
+#include <stdio.h>
+#include <string.h>
+
+#define MAX_STUDENTS 50
+#define NAME_LEN 30
+#define SUBJECTS 3
+
+char names[MAX_STUDENTS][NAME_LEN];
+int scores[MAX_STUDENTS][SUBJECTS];   /* Korean, English, Math */
+int count = 0;
+
+const char *subjectNames[SUBJECTS] = { "Korean", "English", "Math" };
+
+double getAverage(int index) {
+    int sum = 0;
+    for (int j = 0; j < SUBJECTS; j++) sum += scores[index][j];
+    return (double)sum / SUBJECTS;
+}
+
+int readScore(const char *subject) {
+    int value;
+    while (1) {
+        printf("  %s score (0-100): ", subject);
+        if (scanf("%d", &value) != 1) {          /* not a number */
+            while (getchar() != '\n');           /* clear bad input */
+            printf("  Please enter a number.\n");
+            continue;
+        }
+        if (value < 0 || value > 100) {
+            printf("  Score must be between 0 and 100.\n");
+            continue;
+        }
+        return value;
+    }
+}
+
+int findStudent(const char *name) {
+    for (int i = 0; i < count; i++)
+        if (strcmp(names[i], name) == 0) return i;
+    return -1;
+}
+
+void addStudent(void) {
+    if (count >= MAX_STUDENTS) {
+        printf("The list is full.\n");
+        return;
+    }
+    char name[NAME_LEN];
+    printf("Student name: ");
+    scanf("%29s", name);
+    if (findStudent(name) != -1) {
+        printf("That student already exists.\n");
+        return;
+    }
+    strcpy(names[count], name);
+    for (int j = 0; j < SUBJECTS; j++)
+        scores[count][j] = readScore(subjectNames[j]);
+    count++;
+    printf("Student added.\n");
+}
+
+void listStudents(void) {
+    if (count == 0) {
+        printf("No students registered yet.\n");
+        return;
+    }
+    printf("\n%-15s %7s %8s %6s %8s\n", "Name", "Korean", "English", "Math", "Average");
+    for (int i = 0; i < count; i++)
+        printf("%-15s %7d %8d %6d %8.1f\n", names[i],
+               scores[i][0], scores[i][1], scores[i][2], getAverage(i));
+}
+
+void searchStudent(void) {
+    char name[NAME_LEN];
+    printf("Name to search: ");
+    scanf("%29s", name);
+    int i = findStudent(name);
+    if (i == -1) {
+        printf("Student not found.\n");
+        return;
+    }
+    printf("%s -> Korean %d, English %d, Math %d (Average %.1f)\n",
+           names[i], scores[i][0], scores[i][1], scores[i][2], getAverage(i));
+}
+
+void showStatistics(void) {
+    if (count == 0) {
+        printf("No data yet.\n");
+        return;
+    }
+    int best = 0;
+    double total = 0;
+    for (int i = 0; i < count; i++) {
+        total += getAverage(i);
+        if (getAverage(i) > getAverage(best)) best = i;
+    }
+    printf("Class average: %.1f\n", total / count);
+    printf("Top student: %s (%.1f)\n", names[best], getAverage(best));
+}
+
+void deleteStudent(void) {
+    char name[NAME_LEN];
+    printf("Name to delete: ");
+    scanf("%29s", name);
+    int i = findStudent(name);
+    if (i == -1) {
+        printf("Student not found.\n");
+        return;
+    }
+    for (int k = i; k < count - 1; k++) {        /* shift the rest left */
+        strcpy(names[k], names[k + 1]);
+        for (int j = 0; j < SUBJECTS; j++) scores[k][j] = scores[k + 1][j];
+    }
+    count--;
+    printf("Student deleted.\n");
+}
+
+int main(void) {
+    int choice;
+    do {
+        printf("\n===== Student Grade Management =====\n");
+        printf("1. Add student\n2. List all students\n3. Search student\n");
+        printf("4. Statistics\n5. Delete student\n0. Exit\nChoice: ");
+        if (scanf("%d", &choice) != 1) {
+            while (getchar() != '\n');
+            choice = -1;
+        }
+        switch (choice) {
+            case 1: addStudent();    break;
+            case 2: listStudents();  break;
+            case 3: searchStudent(); break;
+            case 4: showStatistics();break;
+            case 5: deleteStudent(); break;
+            case 0: printf("Goodbye!\n"); break;
+            default: printf("Invalid choice. Try again.\n");
+        }
+    } while (choice != 0);
+    return 0;
+}
